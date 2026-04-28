@@ -5,17 +5,27 @@ import calendar
 from model import load_artifacts
 from analytics import predict_dashboard
 
-# -------------------------------
-# Load Data + Model
-# -------------------------------
-df = pd.read_csv("_walmart_dataset.csv")
+# Load dataset
+df = pd.read_csv("walmart_dataset.csv")
+
+# Fix columns
 df["Date"] = pd.to_datetime(df["Date"])
 
+dept_map = {
+    1: "Electronics", 2: "Clothing", 3: "Grocery", 4: "Furniture",
+    5: "Sports", 6: "Toys", 7: "Beauty", 8: "Pharmacy",
+    9: "Automotive", 10: "Home Decor", 11: "Footwear",
+    12: "Accessories", 13: "Stationery", 14: "Appliances",
+    15: "Health Care", 16: "Baby Products", 17: "Pet Supplies",
+    18: "Books", 19: "Music", 20: "Garden"
+}
+
+df["Dept_Name"] = df["Dept"].map(dept_map).fillna("Other")
+
+# Load model
 model, le, features = load_artifacts()
 
-# -------------------------------
-# Prediction Wrapper
-# -------------------------------
+# Prediction function
 def run_dashboard(dept, year, month, day):
     return predict_dashboard(
         model, le, features, df,
@@ -25,19 +35,11 @@ def run_dashboard(dept, year, month, day):
         int(day)
     )
 
-# -------------------------------
-# Dynamic Day Fix
-# -------------------------------
+# Fix days dynamically
 def update_days(year, month):
     max_day = calendar.monthrange(int(year), int(month))[1]
-    return gr.Dropdown(
-        choices=list(range(1, max_day + 1)),
-        value=1
-    )
+    return gr.Dropdown(choices=list(range(1, max_day + 1)), value=1)
 
-# -------------------------------
-# UI
-# -------------------------------
 years = list(range(df["Date"].dt.year.min(), 2036))
 months = list(range(1, 13))
 
