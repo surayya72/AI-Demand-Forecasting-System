@@ -1,6 +1,8 @@
 import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
+import matplotlib.ticker as mticker
+
 
 # -------------------------------
 # Demand Classification
@@ -22,24 +24,25 @@ def get_recommendation(demand):
 
 
 # -------------------------------
-# Main Prediction Function
+# MAIN FUNCTION
 # -------------------------------
 def predict_dashboard(model, le, features, df, dept_name, year, month, day):
 
-    # Convert date
+    # -------------------------------
+    # Date Handling
+    # -------------------------------
     try:
         date_input = pd.to_datetime(f"{year}-{month:02d}-{day:02d}")
     except:
         return "Invalid Date", "", "Invalid date", "", None, None
 
-    # Filter department data
     temp_df = df[df['Dept_Name'] == dept_name]
     if temp_df.empty:
         return "No Data", "", "Department not found", "", None, None
 
     row = temp_df.iloc[-1]
 
-    # Encode department
+    # Encode dept
     if dept_name in le.classes_:
         dept_encoded = le.transform([dept_name])[0]
     else:
@@ -47,7 +50,6 @@ def predict_dashboard(model, le, features, df, dept_name, year, month, day):
 
     week = int(date_input.isocalendar()[1])
 
-    # Build input
     input_data = pd.DataFrame([{
         "Store": row["Store"],
         "Dept_Encoded": dept_encoded,
@@ -59,35 +61,64 @@ def predict_dashboard(model, le, features, df, dept_name, year, month, day):
         "week": week
     }])
 
-    # Align features
     input_data = input_data[features]
 
-    # Predict
     pred = max(0, float(model.predict(input_data)[0]))
 
     demand = demand_level(pred)
     recommendation = get_recommendation(demand)
 
-    # -------------------------------
-    # Plot 1: Monthly Trend
-    # -------------------------------
+    # =========================================================
+    # 📈 TREND GRAPH (COMPARISON)
+    # =========================================================
+    temp_df = temp_df.copy()
     temp_df["month"] = temp_df["Date"].dt.month
 
-    monthly_avg = (
+    best_dept = df.groupby('Dept_Name')['Weekly_Sales'].mean().idxmax()
+    best_df = df[df['Dept_Name'] == best_dept]
+
+    months = range(1, 13)
+
+    selected_monthly = (
         temp_df.groupby("month")["Weekly_Sales"]
-        .mean()
-        .reindex(range(1, 13), fill_value=0)
+        .mean().reindex(months, fill_value=0)
     )
 
-    fig1, ax1 = plt.subplots()
-    ax1.plot(monthly_avg.values)
-    ax1.set_title("Monthly Trend")
+    best_monthly = (
+        best_df.groupby(best_df["Date"].dt.month)["Weekly_Sales"]
+        .mean().reindex(months, fill_value=0)
+    )
+
+    selected_k = selected_monthly / 1000
+    best_k = best_monthly / 1000
+
+    fig1, ax1 = plt.subplots(figsize=(9, 5))
+
+    ax1.grid(True, linestyle='--', alpha=0.5)
+
+    ax1.plot(months, best_k, marker='o', linewidth=2.5,
+             label=f"{best_dept} (Best)")
+
+    ax1.plot(months, selected_k, marker='o', linewidth=2.5,
+             label=f"{dept_name} (Selected)")
+
+    ax1.set_title("📈 Monthly Sales Comparison", fontsize=14, fontweight='bold')
+    ax1.set_xlabel("Month")
+    ax1.set_ylabel("Avg Weekly Sales (₹ thousands)")
+    ax1.set_xticks(list(months))
+    ax1.legend()
+
+    ax1.yaxis.set_major_formatter(
+        mticker.FuncFormatter(lambda x, _: f"{x:.0f}")
+    )
+
+    plt.tight_layout()
     trend_plot = fig1
     plt.close(fig1)
 
-    # -------------------------------
-    # Plot 2: Top Departments
-    # -------------------------------
+    # =========================================================
+    # 📊 BAR GRAPH (TOP DEPARTMENTS)
+    # =========================================================
     dept_avg = (
         df.groupby("Dept_Name")["Weekly_Sales"]
         .mean()
@@ -95,14 +126,37 @@ def predict_dashboard(model, le, features, df, dept_name, year, month, day):
         .head(10)
     )
 
-    fig2, ax2 = plt.subplots()
-    ax2.bar(dept_avg.index, dept_avg.values)
-    ax2.set_title("Top Departments")
-    plt.xticks(rotation=45)
+    colors = [
+        "orange" if d == dept_name else "steelblue"
+        for d in dept_avg.index
+    ]
+
+    fig2, ax2 = plt.subplots(figsize=(9, 5))
+
+    bars = ax2.bar(dept_avg.index, dept_avg.values, color=colors)
+
+    for bar in bars:
+        height = bar.get_height()
+        ax2.text(
+            bar.get_x() + bar.get_width() / 2,
+            height,
+            f"₹{height:,.0f}",
+            ha='center',
+            va='bottom',
+            fontsize=8
+        )
+
+    ax2.set_title("📊 Top 10 Departments by Avg Sales", fontweight='bold')
+    ax2.set_ylabel("Avg Weekly Sales (₹)")
+    plt.xticks(rotation=30, ha='right')
+
+    plt.tight_layout()
     bar_plot = fig2
     plt.close(fig2)
 
-    # Insight text
+    # =========================================================
+    # INSIGHT TEXT
+    # =========================================================
     insight = f"""
 📊 Analysis Summary
 
