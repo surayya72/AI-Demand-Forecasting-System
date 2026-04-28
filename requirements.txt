@@ -1,6 +1,7 @@
-gradio
 pandas
 numpy
 scikit-learn
-matplotlib
 xgboost
+matplotlib
+gradio
+joblib
