@@ -8,7 +8,7 @@ from analytics import predict_dashboard
 # -------------------------------
 # Load Data + Model
 # -------------------------------
-df = pd.read_csv("data.csv")
+df = pd.read_csv("_walmart_dataset.csv")
 df["Date"] = pd.to_datetime(df["Date"])
 
 model, le, features = load_artifacts()
