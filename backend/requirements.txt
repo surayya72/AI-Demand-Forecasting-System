@@ -5,3 +5,6 @@ xgboost
 matplotlib
 gradio
 joblib
+fastapi
+uvicorn[standard]
+pydantic
